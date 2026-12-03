@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UESPICoin (UESPI) — Dashboard Web3</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand h1 { margin: 0; font-size: 1.6rem; }
+    .brand span { color: var(--muted); font-size: 0.9rem; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    button {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary { background: #1f2937; border: 1px solid #374151; }
+    button.secondary:hover { background: #374151; }
+    button.danger { background: var(--danger); }
+    button.danger:hover { background: #dc2626; }
+    button.success { background: var(--success); }
+    button.success:hover { background: #059669; }
+    .grid-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .stat-label { color: var(--muted); font-size: 0.85rem; margin-bottom: 6px; }
+    .stat-value { font-size: 1.35rem; font-weight: 700; word-break: break-all; }
+    .small-text { font-size: 0.85rem; color: var(--muted); }
+    .grid-forms {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+    }
+    h2 { margin-top: 0; font-size: 1.15rem; margin-bottom: 14px; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #374151;
+      background: #0f172a;
+      color: white;
+      margin-bottom: 12px;
+    }
+    #status {
+      margin-top: 20px;
+      padding: 14px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+      display: none;
+      word-break: break-all;
+    }
+    a { color: #60a5fa; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      background: #1e3a8a;
+      color: #93c5fd;
+      margin-left: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>UESPICoin <span class="badge">Sepolia Testnet</span></h1>
+        <span>Token Universitário ERC-20 • Eventos, Biblioteca e Premiações</span>
+      </div>
+      <div class="actions">
+        <button id="addTokenBtn" class="secondary" onclick="addTokenToMetaMask()">+ Adicionar na MetaMask</button>
+        <button id="connectBtn" onclick="connectWallet()">Conectar MetaMask</button>
+      </div>
+    </header>
+
+    <div class="grid-stats">
+      <div class="card">
+        <div class="stat-label">Carteira Conectada</div>
+        <div class="stat-value small-text" id="walletAddress">Não conectada</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Seu Saldo</div>
+        <div class="stat-value" id="userBalance">0 UESPI</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Supply Total</div>
+        <div class="stat-value" id="totalSupply">-- UESPI</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Contrato Inteligente</div>
+        <div class="stat-value small-text">
+          <a id="explorerLink" target="_blank" href="https://sepolia.etherscan.io/address/0xDA393e9a6a53e9b7547B4E2f72b99d08d89B1b43">
+            0xDA39...1b43 ↗
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-forms">
+      <!-- Transferência -->
+      <div class="card">
+        <h2>Transferir Tokens</h2>
+        <label>Endereço de Destino</label>
+        <input id="transferTo" placeholder="0x..." />
+        <label>Quantidade (UESPI)</label>
+        <input id="transferAmount" type="number" step="any" placeholder="Ex: 100" />
+        <button onclick="transferTokens()" style="width:100%">Enviar UESPI</button>
+      </div>
+
+      <!-- Mint & Burn -->
+      <div class="card">
+        <h2>Mint e Burn</h2>
+        <label>Mintar para Endereço (Somente Dono)</label>
+        <input id="mintTo" placeholder="0x..." />
+        <label>Quantidade para Mintar</label>
+        <input id="mintAmount" type="number" step="any" placeholder="Ex: 500" />
+        <button class="success" onclick="mintTokens()" style="width:100%; margin-bottom:16px">Mintar Tokens</button>
+
+        <label>Queimar seus Tokens (Burn)</label>
+        <input id="burnAmount" type="number" step="any" placeholder="Ex: 50" />
+        <button class="danger" onclick="burnTokens()" style="width:100%">Queimar (Burn)</button>
+      </div>
+
+      <!-- Blacklist -->
+      <div class="card">
+        <h2>Controle de Blacklist</h2>
+        <label>Endereço</label>
+        <input id="blacklistAddr" placeholder="0x..." />
+        <div style="display:flex; gap:8px; margin-bottom:10px;">
+          <button class="danger" onclick="setBlacklist(true)" style="flex:1">Bloquear</button>
+          <button class="success" onclick="setBlacklist(false)" style="flex:1">Desbloquear</button>
+        </div>
+        <button class="secondary" onclick="checkBlacklist()" style="width:100%">Consultar Status</button>
+      </div>
+    </div>
+
+    <div id="status"></div>
+  </div>
+
+  <script>
+    const CONTRACT_ADDRESS = "0xDA393e9a6a53e9b7547B4E2f72b99d08d89B1b43";
+    const SEPOLIA_CHAIN_ID = "0xaa36a7";
+
+    const ABI = [
+      "function name() view returns (string)",
+      "function symbol() view returns (string)",
+      "function decimals() view returns (uint8)",
+      "function totalSupply() view returns (uint256)",
+      "function balanceOf(address owner) view returns (uint256)",
+      "function transfer(address to, uint256 amount) returns (bool)",
+      "function mint(address to, uint256 amount)",
+      "function burn(uint256 value)",
+      "function addToBlacklist(address account)",
+      "function removeFromBlacklist(address account)",
+      "function blacklisted(address account) view returns (bool)"
+    ];
+
+    let provider, signer, contract, userAccount;
+
+    function showStatus(msg, isError = false) {
+      const el = document.getElementById("status");
+      el.style.display = "block";
+      el.style.borderColor = isError ? "#ef4444" : "#10b981";
+      el.innerHTML = msg;
+    }
+
+    async function connectWallet() {
+      if (!window.ethereum) {
+        return showStatus("MetaMask não encontrada. Instale a extensão no navegador.", true);
+      }
+      try {
+        const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+        userAccount = accounts[0];
+
+        const chainId = await window.ethereum.request({ method: "eth_chainId" });
+        if (chainId !== SEPOLIA_CHAIN_ID) {
+          await window.ethereum.request({
+            method: "wallet_switchEthereumChain",
+            params: [{ chainId: SEPOLIA_CHAIN_ID }],
+          });
+        }
+
+        provider = new ethers.BrowserProvider(window.ethereum);
+        signer = await provider.getSigner();
+        contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+
+        document.getElementById("walletAddress").innerText = userAccount;
+        document.getElementById("connectBtn").innerText = "Conectado";
+        await updateDashboard();
+        showStatus("Carteira conectada com sucesso na rede Sepolia!");
+      } catch (err) {
+        showStatus("Erro ao conectar: " + (err.reason || err.message), true);
+      }
+    }
+
+    async function updateDashboard() {
+      if (!contract || !userAccount) return;
+      const [balance, supply, symbol] = await Promise.all([
+        contract.balanceOf(userAccount),
+        contract.totalSupply(),
+        contract.symbol()
+      ]);
+      document.getElementById("userBalance").innerText =
+        Number(ethers.formatUnits(balance, 18)).toLocaleString("pt-BR") + " " + symbol;
+      document.getElementById("totalSupply").innerText =
+        Number(ethers.formatUnits(supply, 18)).toLocaleString("pt-BR") + " " + symbol;
+    }
+
+    async function addTokenToMetaMask() {
+      if (!window.ethereum) return;
+      try {
+        await window.ethereum.request({
+          method: "wallet_watchAsset",
+          params: {
+            type: "ERC20",
+            options: { address: CONTRACT_ADDRESS, symbol: "UESPI", decimals: 18 },
+          },
+        });
+      } catch (err) {
+        showStatus("Erro ao adicionar token: " + err.message, true);
+      }
+    }
+
+    async function transferTokens() {
+      if (!contract) return showStatus("Conecte a MetaMask primeiro.", true);
+      const to = document.getElementById("transferTo").value.trim();
+      const amount = document.getElementById("transferAmount").value;
+      try {
+        showStatus("Enviando transferência... Confirme na MetaMask.");
+        const tx = await contract.transfer(to, ethers.parseUnits(amount, 18));
+        showStatus(`Transação enviada! Aguardando confirmação... <a target="_blank" href="https://sepolia.etherscan.io/tx/${tx.hash}">Ver no Etherscan ↗</a>`);
+        const receipt = await tx.wait();
+        await updateDashboard();
+        showStatus(`Transferência confirmada! Gas usado: ${receipt.gasUsed.toString()} | <a target="_blank" href="https://sepolia.etherscan.io/tx/${tx.hash}">Ver no Etherscan ↗</a>`);
+      } catch (err) {
+        showStatus("Erro na transferência: " + (err.reason || err.message), true);
+      }
+    }
+
+    async function mintTokens() {
+      if (!contract) return showStatus("Conecte a MetaMask primeiro.", true);
+      const to = document.getElementById("mintTo").value.trim() || userAccount;
+      const amount = document.getElementById("mintAmount").value;
+      try {
+        showStatus("Executando Mint... Confirme na MetaMask.");
+        const tx = await contract.mint(to, ethers.parseUnits(amount, 18));
+        await tx.wait();
+        await updateDashboard();
+        showStatus(`Mint realizado com sucesso! <a target="_blank" href="https://sepolia.etherscan.io/tx/${tx.hash}">Ver no Etherscan ↗</a>`);
+      } catch (err) {
+        showStatus("Erro no Mint: " + (err.reason || err.message), true);
+      }
+    }
+
+    async function burnTokens() {
+      if (!contract) return showStatus("Conecte a MetaMask primeiro.", true);
+      const amount = document.getElementById("burnAmount").value;
+      try {
+        showStatus("Executando Burn... Confirme na MetaMask.");
+        const tx = await contract.burn(ethers.parseUnits(amount, 18));
+        await tx.wait();
+        await updateDashboard();
+        showStatus(`Tokens queimados com sucesso! <a target="_blank" href="https://sepolia.etherscan.io/tx/${tx.hash}">Ver no Etherscan ↗</a>`);
+      } catch (err) {
+        showStatus("Erro no Burn: " + (err.reason || err.message), true);
+      }
+    }
+
+    async function setBlacklist(block) {
+      if (!contract) return showStatus("Conecte a MetaMask primeiro.", true);
+      const addr = document.getElementById("blacklistAddr").value.trim();
+      try {
+        showStatus((block ? "Bloqueando" : "Desbloqueando") + " endereço... Confirme na MetaMask.");
+        const tx = block ? await contract.addToBlacklist(addr) : await contract.removeFromBlacklist(addr);
+        await tx.wait();
+        showStatus(`Blacklist atualizada! <a target="_blank" href="https://sepolia.etherscan.io/tx/${tx.hash}">Ver no Etherscan ↗</a>`);
+      } catch (err) {
+        showStatus("Erro na Blacklist: " + (err.reason || err.message), true);
+      }
+    }
+
+    async function checkBlacklist() {
+      if (!contract) return showStatus("Conecte a MetaMask primeiro.", true);
+      const addr = document.getElementById("blacklistAddr").value.trim();
+      try {
+        const isBlocked = await contract.blacklisted(addr);
+        showStatus(`Endereço ${addr}: <strong>${isBlocked ? "BLOQUEADO na Blacklist" : "LIBERADO"}</strong>`);
+      } catch (err) {
+        showStatus("Erro ao consultar: " + (err.reason || err.message), true);
+      }
+    }
+  </script>
+</body>
+</html>
